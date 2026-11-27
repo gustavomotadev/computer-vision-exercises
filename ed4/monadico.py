@@ -210,5 +210,6 @@ if __name__ == '__main__':
     cv2.imwrite(caminho_comparacao, comparacao, formato_salvamento)
 
     # comparação de um pixel
-    print(f'\nValor do pixel [0][1023]: uint8 = {uint8_contraste[0][1023]}; float = {round(double_contraste[0][1023] * 255)}')
+    print(f'\nValor do pixel [0][1023]: uint8 = {imagem_uint8[0][1023]}; float = {round(imagem_double[0][1023] * 255)}')
+    print(f'Valor do pixel [0][1023]: uint8 = {uint8_contraste[0][1023]}; float = {round(double_contraste[0][1023] * 255)}')
 
