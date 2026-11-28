@@ -8,8 +8,11 @@ caminho_im1_im2 = 'imagens_im1_im2__.jpg'
 caminho_combinado_add = 'adicao_saturada__.jpg'
 caminho_sinal_sub = 'subtracao_sinal__.jpg'
 caminho_sub_dif = 'subtracao_diferenca_absoluta__.jpg'
-caminho_histograma = 'histograma__.jpg'
 caminho_regioes = 'regioes_modificadas__.jpg'
+caminho_ponderado = 'combinacao_ponderada__.jpg'
+caminho_mascara = 'mascara__.jpg'
+caminho_final = 'final__.jpg'
+caminho_original = 'original_1_2__.jpg'
 
 formato_salvamento = [int(cv2.IMWRITE_JPEG_QUALITY), 98]
 
@@ -107,43 +110,6 @@ def representacao_sinal(imagem, normalizar=False):
 def para_rgb(imagem):
     return cv2.cvtColor(imagem, cv2.COLOR_GRAY2BGR)
 
-def desenhar_histograma(histograma, titulo, nome_arquivo, limiar1=None, limiar2=None, limiar3=None):
-
-    imax = histograma.max()
-
-    plt.figure(figsize=(1024, 512, 'px'), facecolor='white')
-    ax = plt.gca()
-    ax.set_facecolor('white')
-
-    plt.bar(range(255+1), histograma.ravel(), width=1.0, color='black', edgecolor='black')
-
-    plt.title(titulo, color='black', fontsize=14)
-    plt.xlabel('Intensidade', color='black', fontsize=14)
-    plt.ylabel('Frequência', color='black', fontsize=14)
-    plt.xlim([0-1, 255+1])
-    plt.ylim([0, imax])
-    plt.xticks(range(0, 255+1, 15))
-
-    ax.tick_params(colors='black')
-
-    for spine in ax.spines.values():
-        spine.set_edgecolor('black')
-
-    # linhas dos limiares
-    if limiar1 is not None:
-        plt.axvline(x=limiar1, color='red', linestyle='--', linewidth=1.0, label=f'Limiar 1 = {limiar1}')
-    if limiar2 is not None:
-        plt.axvline(x=limiar2, color='green', linestyle='-.', linewidth=1.0, label=f'Limiar 2 = {limiar2}')
-    if limiar3 is not None:
-        plt.axvline(x=limiar3, color='blue', linestyle=':', linewidth=1.0, label=f'Limiar 3 = {limiar3}')
-
-    # legenda dos limiares
-    if limiar1 is not None or limiar2 is not None or limiar3 is not None:
-        plt.legend(loc='upper right', facecolor='white', edgecolor='black')
-
-    plt.tight_layout()
-    plt.savefig(nome_arquivo, pil_kwargs={'quality': 98})
-
 if __name__ == '__main__':
 
     # leitura da imagem
@@ -184,7 +150,7 @@ if __name__ == '__main__':
     print(f'\nNúmero de pixels saturados = {contagem_saturados}.')
 
     # gerar representação saturada
-    adicao_clamped = np.clip(imagem_adicao, 0, 1)
+    adicao_clamped = np.clip(imagem_adicao, 0.0, 1.0)
     legenda_add_clamp = legendar_imagem(adicao_clamped, 'Adição Saturada', 64, 64, 255)
     combinado_adicao = cv2.hconcat([im1_im2, barra_vertical, legenda_add_clamp])
     cv2.imwrite(caminho_combinado_add, combinado_adicao, formato_salvamento)
@@ -219,16 +185,51 @@ if __name__ == '__main__':
     combinado_sub_dif = cv2.vconcat([linha1, para_rgb(barra_horizontal_g), linha2])
     cv2.imwrite(caminho_sub_dif, combinado_sub_dif, formato_salvamento)
 
-    # histograma
-    # imagem, canal 0, sem máscara, 256 níveis, range 0 a 1.0
-    histograma = cv2.calcHist([imagem_dif_abs.astype(np.float32)], [0], None, [256], [0, 1.0])
-    limiar_inteiro = 30
-    desenhar_histograma(histograma, 'Histograma da Diferença Absoluta', caminho_histograma, limiar_inteiro)
+    # limiares utilizados
+    limiar1 = 25
+    limiar2 = 105
 
     # limiarização
-    _, dif_abs_limiar = cv2.threshold(imagem_dif_abs, limiar_inteiro/255, 1.0, cv2.THRESH_BINARY)
+    _, dif_abs_limiar = cv2.threshold(imagem_dif_abs, limiar1/255, 1.0, cv2.THRESH_BINARY)
 
     # preparação das imagens
-    legenda_dif_abs_limiar = legendar_imagem(dif_abs_limiar, f'Regiões Modificadas (Limiar {limiar_inteiro/255:.3f})', 64, 64, 255)
+    legenda_dif_abs_limiar = legendar_imagem(dif_abs_limiar, f'Regiões Modificadas (Limiar {limiar1/255:.3f})', 64, 64, 255)
     combinado_regioes = cv2.hconcat([legenda_dif_abs, barra_vertical, legenda_dif_abs_limiar])
     cv2.imwrite(caminho_regioes, combinado_regioes, formato_salvamento)
+
+    # combinação ponderada
+    alpha1 = 0.25
+    alpha2 = 0.5
+    alpha3 = 0.75
+    imagem_ponderada1 = np.clip((alpha1*imagem1) + ((1-alpha1)*imagem2), 0.0, 1.0)
+    imagem_ponderada2 = np.clip((alpha2*imagem1) + ((1-alpha2)*imagem2), 0.0, 1.0)
+    imagem_ponderada3 = np.clip((alpha3*imagem1) + ((1-alpha3)*imagem2), 0.0, 1.0)
+
+    # preparação das imagens
+    legenda_ponderada1 = legendar_imagem(imagem_ponderada1, f'Combinação Ponderada (alpha = {alpha1:.2f})', 64, 64, 255)
+    legenda_ponderada2 = legendar_imagem(imagem_ponderada2, f'Combinação Ponderada (alpha = {alpha2:.2f})', 64, 64, 255)
+    legenda_ponderada3 = legendar_imagem(imagem_ponderada3, f'Combinação Ponderada (alpha = {alpha3:.2f})', 64, 64, 255)
+    combinado_ponderado = cv2.hconcat([legenda_ponderada1, barra_vertical, legenda_ponderada2, barra_vertical, legenda_ponderada3])
+    cv2.imwrite(caminho_ponderado, combinado_ponderado, formato_salvamento)
+
+    # mascara
+    mascara = (imagem1 >= (limiar1/255)) & (imagem1 <= (limiar2/255))
+    visualizacao_mascara = (mascara).astype(np.uint8) * 255
+    aplicacao_mascara = mascara * imagem1
+
+    # preparação das imagens
+    legenda_mascara = legendar_imagem(visualizacao_mascara, 'Máscara', 64, 64, 255)
+    legenda_aplicacao = legendar_imagem(aplicacao_mascara, 'Aplicação de Máscara', 64, 64, 255)
+    combinado_mascara = cv2.hconcat([legenda_im1, barra_vertical, legenda_mascara, barra_vertical, legenda_aplicacao])
+    cv2.imwrite(caminho_mascara, combinado_mascara, formato_salvamento)
+
+    # combinação final de imagens
+    linha1 = combinado_adicao
+    barra_horizontal_g = np.full((4, linha1.shape[1], 1), 255, dtype=np.uint8)
+    linha2 = cv2.hconcat([legenda_dif_abs, barra_vertical, legenda_ponderada2, barra_vertical, legenda_aplicacao])
+    combinado_final = cv2.vconcat([linha1, barra_horizontal_g, linha2])
+    cv2.imwrite(caminho_final, combinado_final, formato_salvamento)
+
+    # imagens originais lado a lado
+    combinado_original = cv2.hconcat([double_para_uint8(imagem1), barra_vertical, double_para_uint8(imagem2)])
+    cv2.imwrite(caminho_original, combinado_original, formato_salvamento)
