@@ -7,6 +7,8 @@ caminho_imagem = 'original.jpg'
 caminho_media = 'media__.jpg'
 caminho_gauss1 = 'gauss_sigma1__.jpg'
 caminho_gauss1_3d = 'gauss_sigma1_3d__.jpg'
+caminho_gauss1_aplicado = 'gauss_sigma1_aplicado__.jpg'
+caminho_gauss123 = 'gauss_sigmas__.jpg'
 
 formato_salvamento = [int(cv2.IMWRITE_JPEG_QUALITY), 98]
 
@@ -90,6 +92,26 @@ def h_concat(lista_imagens):
         nova_lista.extend([barra_vertical, lista_imagens[i]])
 
     return cv2.hconcat(nova_lista)
+
+def v_concat(lista_imagens):
+
+    barra_horizontal = np.full((4, lista_imagens[0].shape[1], 1), 255, dtype=np.uint8)
+    
+    nova_lista = [lista_imagens[0]]
+
+    for i in range(1, len(lista_imagens)):
+        nova_lista.extend([barra_horizontal, lista_imagens[i]])
+
+    return cv2.vconcat(nova_lista)
+
+def hv_concat(imagens):
+
+    linhas_concat = []
+
+    for l in imagens:
+        linhas_concat.append(h_concat(l))
+
+    return v_concat(linhas_concat)
 
 def gaussiana(u, v, sigma_u, sigma_v):
     return (1/(2*math.pi*sigma_u*sigma_v))*math.exp(-0.5*(((u*u)/(sigma_u*sigma_u)) + ((v*v)/(sigma_v*sigma_v))))
@@ -235,7 +257,7 @@ if __name__ == '__main__':
 
     # preparação das imagens
     legenda_original = legendar_imagem(imagem_original, 'Original', 200, 64, 0)
-    legenda_media = legendar_imagem(imagem_media, 'Aplicação do Kernel de Média', 200, 64, 0)
+    legenda_media = legendar_imagem(imagem_media, 'Kernel de Média', 200, 64, 0)
     combinado_media = h_concat([legenda_original, legenda_media])
     cv2.imwrite(caminho_media, combinado_media, formato_salvamento)
 
@@ -251,4 +273,28 @@ if __name__ == '__main__':
 
     # representação 3D da superfície gaussiana
     salvar_gaussiana_3d(1, 1, 'Superfície Gaussiana (sigma = 1)', caminho_gauss1_3d)
-    
+
+    # aplicação do kernel gaussiano à imagem
+    imagem_gauss1 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss_1)
+
+    # preparação da imagem
+    legenda_gauss1 = legendar_imagem(imagem_gauss1, 'Kernel Gauss (sigma = 1)', 200, 64, 0)
+    combinado_gauss1 = h_concat([legenda_original, legenda_gauss1])
+    cv2.imwrite(caminho_gauss1_aplicado, combinado_gauss1, formato_salvamento)
+
+    # geração de kernels gaussianos com sigmas maiores
+    sigma2 = 3
+    sigma3 = 6
+    kernel_gauss_2 = gerar_kernel_gaussiano_normalizado(sigma2, sigma2)
+    kernel_gauss_3 = gerar_kernel_gaussiano_normalizado(sigma3, sigma3)
+
+    # aplicação dos kernels
+    imagem_gauss2 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss_2)
+    imagem_gauss3 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss_3)
+
+    # preparação das imagens
+    legenda_gauss2 = legendar_imagem(imagem_gauss2, f'Kernel Gauss (sigma = {sigma2})', 200, 64, 0)
+    legenda_gauss3 = legendar_imagem(imagem_gauss3, f'Kernel Gauss (sigma = {sigma3})', 200, 64, 0)
+    combinado_gauss123 = hv_concat([[combinado_gauss1], [legenda_gauss2, legenda_gauss3]])
+    cv2.imwrite(caminho_gauss123, combinado_gauss123, formato_salvamento)
+
