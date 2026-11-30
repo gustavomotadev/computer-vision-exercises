@@ -9,6 +9,11 @@ caminho_gauss1 = 'gauss_sigma1__.jpg'
 caminho_gauss1_3d = 'gauss_sigma1_3d__.jpg'
 caminho_gauss1_aplicado = 'gauss_sigma1_aplicado__.jpg'
 caminho_gauss123 = 'gauss_sigmas__.jpg'
+caminho_media2 = 'media_gauss__.jpg'
+caminho_gauss_3_08 = 'gauss_3_08__.jpg'
+caminho_gauss_08_3 = 'gauss_08_3__.jpg'
+caminho_gauss_aniso = 'gauss_nao_isotropico__.jpg'
+caminho_gauss3 = 'gauss_sigma3__.jpg'
 
 formato_salvamento = [int(cv2.IMWRITE_JPEG_QUALITY), 98]
 
@@ -175,9 +180,9 @@ def salvar_heatmap_kernel(kernel, titulo, nome_arquivo):
             text_color = "white" if abs(val) > limiar else "black"
             ax.text(c, l, label, ha="center", va="center", color=text_color, fontsize=10)
 
-    fig.colorbar(im, ax=ax, shrink=0.85)
+    fig.colorbar(im, ax=ax, fraction=(linhas/colunas)*0.041, pad=(linhas/colunas)*0.025)
     fig.tight_layout()
-    plt.savefig(nome_arquivo, pil_kwargs={'quality': 98})
+    plt.savefig(nome_arquivo, bbox_inches="tight", pad_inches=0.2, pil_kwargs={'quality': 98})
     plt.close(fig)
 
 def salvar_superficie_3d(funcao, x_min, x_max, y_min, y_max, titulo, nome_arquivo, resolucao=100):
@@ -211,7 +216,7 @@ def salvar_superficie_3d(funcao, x_min, x_max, y_min, y_max, titulo, nome_arquiv
 
     fig.colorbar(superficie, ax=ax, shrink=0.6, aspect=12, pad=0.1)
     fig.tight_layout()
-    plt.savefig(nome_arquivo, pil_kwargs={'quality': 98})
+    plt.savefig(nome_arquivo, bbox_inches="tight", pad_inches=0.2, pil_kwargs={'quality': 98})
     plt.close(fig)
 
 def salvar_gaussiana_3d(sigma_u, sigma_v, titulo, nome_arquivo, resolucao=100):
@@ -224,6 +229,16 @@ def salvar_gaussiana_3d(sigma_u, sigma_v, titulo, nome_arquivo, resolucao=100):
     v_max = v_min + altura - 1
 
     salvar_superficie_3d(func_gaussiana, u_min, u_max, v_min, v_max, titulo, nome_arquivo, resolucao)
+
+def obter_linha_central(matriz):
+
+    indice_linha_central = matriz.shape[0] // 2
+    return matriz[indice_linha_central, :]
+
+def obter_coluna_central(matriz):
+
+    indice_coluna_central = matriz.shape[1] // 2
+    return matriz[:, indice_coluna_central]
 
 if __name__ == '__main__':
 
@@ -262,20 +277,20 @@ if __name__ == '__main__':
     cv2.imwrite(caminho_media, combinado_media, formato_salvamento)
 
     # construção do kernel gaussiano isotrópico
-    kernel_gauss_1 = gerar_kernel_gaussiano_normalizado(1, 1)
+    kernel_gauss1 = gerar_kernel_gaussiano_normalizado(1, 1)
 
     # impressão do kernel e da soma dos seus valores
-    imprimir_matriz(kernel_gauss_1, 'Kernel Gaussiano (sigma = 1)')
-    print(f'\nSomatório dos valores do kernel gaussiano (sigma = 1) = {np.sum(kernel_media)}.')
+    imprimir_matriz(kernel_gauss1, 'Kernel Gaussiano (sigma = 1)')
+    print(f'\nSomatório dos valores do kernel gaussiano (sigma 1) = {np.sum(kernel_media)}.')
 
     # representação gráfica 2D do kernel
-    salvar_heatmap_kernel(kernel_gauss_1, 'Kernel Gaussiano (sigma = 1)', caminho_gauss1)
+    salvar_heatmap_kernel(kernel_gauss1, 'Kernel Gaussiano (sigma = 1)', caminho_gauss1)
 
     # representação 3D da superfície gaussiana
     salvar_gaussiana_3d(1, 1, 'Superfície Gaussiana (sigma = 1)', caminho_gauss1_3d)
 
     # aplicação do kernel gaussiano à imagem
-    imagem_gauss1 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss_1)
+    imagem_gauss1 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss1)
 
     # preparação da imagem
     legenda_gauss1 = legendar_imagem(imagem_gauss1, 'Kernel Gauss (sigma = 1)', 200, 64, 0)
@@ -285,12 +300,12 @@ if __name__ == '__main__':
     # geração de kernels gaussianos com sigmas maiores
     sigma2 = 3
     sigma3 = 6
-    kernel_gauss_2 = gerar_kernel_gaussiano_normalizado(sigma2, sigma2)
-    kernel_gauss_3 = gerar_kernel_gaussiano_normalizado(sigma3, sigma3)
+    kernel_gauss2 = gerar_kernel_gaussiano_normalizado(sigma2, sigma2)
+    kernel_gauss3 = gerar_kernel_gaussiano_normalizado(sigma3, sigma3)
 
     # aplicação dos kernels
-    imagem_gauss2 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss_2)
-    imagem_gauss3 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss_3)
+    imagem_gauss2 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss2)
+    imagem_gauss3 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss3)
 
     # preparação das imagens
     legenda_gauss2 = legendar_imagem(imagem_gauss2, f'Kernel Gauss (sigma = {sigma2})', 200, 64, 0)
@@ -298,3 +313,35 @@ if __name__ == '__main__':
     combinado_gauss123 = hv_concat([[combinado_gauss1], [legenda_gauss2, legenda_gauss3]])
     cv2.imwrite(caminho_gauss123, combinado_gauss123, formato_salvamento)
 
+    # criação de kernel de média com mesma dimensão do gaussiano
+    largura_k, altura_k = dimensao_kernel_gaussiano(3, 3)
+    kernel_media2 = normalizar_kernel(np.array([[1 for i in range(largura_k)] for j in range(altura_k)], np.float32))
+
+    # aplicar kernel de média
+    imagem_media2 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_media2)
+
+    # preparar imagens
+    legenda_media2 = legendar_imagem(imagem_media2, f'Kernel Média (largura = {largura_k})', 200, 64, 0)
+    combinado_media2 = h_concat([legenda_original, legenda_media2, legenda_gauss2])
+    cv2.imwrite(caminho_media2, combinado_media2, formato_salvamento)
+
+    # gerar kernels gaussianos não isotrópicos
+    kernel_gauss_3_08 = gerar_kernel_gaussiano_normalizado(3, 0.8)
+    kernel_gauss_08_3 = gerar_kernel_gaussiano_normalizado(0.8, 3)
+
+    # apresentar representações gráficas dos kernels
+    salvar_heatmap_kernel(kernel_gauss_3_08, 'Kernel Gaussiano (sigma_u = 3) (sigma_v = 0.8)', caminho_gauss_3_08)
+    salvar_heatmap_kernel(kernel_gauss_08_3, 'Kernel Gaussiano (sigma_u = 0.8) (sigma_v = 3)', caminho_gauss_08_3)
+
+    # aplicação dos kernels
+    imagem_gauss_3_08 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss_3_08)
+    imagem_gauss_08_3 = cv2.filter2D(imagem_original, ddepth=cv2.CV_32F, kernel=kernel_gauss_08_3)
+
+    # preparação imagens
+    legenda_gauss_3_08 = legendar_imagem(imagem_gauss_3_08, 'Gauss (sigma: u = 3; v = 0.8)', 200, 64, 0)
+    legenda_gauss_08_3 = legendar_imagem(imagem_gauss_08_3, 'Gauss (sigma: u = 0.8; v = 3)', 200, 64, 0)
+    combinado_gauss_aniso = hv_concat([[legenda_original, legenda_gauss2], [legenda_gauss_3_08, legenda_gauss_08_3]])
+    cv2.imwrite(caminho_gauss_aniso, combinado_gauss_aniso, formato_salvamento)
+
+    # salvar kernel gauss sigma = 3
+    salvar_heatmap_kernel(kernel_gauss2, 'Kernel Gaussiano (sigma = 3)', caminho_gauss3)
