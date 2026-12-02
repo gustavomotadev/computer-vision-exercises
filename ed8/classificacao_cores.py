@@ -2,19 +2,18 @@ import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 
-caminho_imagem = 'original.jpg'
-caminho_cromaticidade = 'cromaticidade__.jpg'
-caminho_plano_cromaticidade = 'plano_cromaticidade__.jpg'
-caminho_comparacao_croma = 'comparacao_croma__.jpg'
-caminho_kmeans_k3 = 'kmeans_k3__.jpg'
-caminho_kmeans_comparacao = 'kmeans_comparacao__.jpg'
-caminho_sse_k5 = 'sse_k5__.jpg'
-caminho_comparacao_kmeans_k5 = 'comparacao_kmeans_k5__.jpg'
-caminho_comparacao_metodos = 'comparacao_metodos__.jpg'
-caminho_comparacao_mascaras = 'comparacao_mascaras__.jpg'
+caminho_imagem = '00_original.jpg'
+caminho_cromaticidade = '01_cromaticidade__.jpg'
+caminho_plano_cromaticidade = '02_plano_cromaticidade__.jpg'
+caminho_comparacao_croma = '03_comparacao_croma__.jpg'
+caminho_kmeans_k3 = '04_kmeans_k3__.jpg'
+caminho_kmeans_comparacao = '05_kmeans_comparacao__.jpg'
+caminho_sse_k6 = '06_sse_k6__.jpg'
+caminho_comparacao_kmeans_k6 = '07_comparacao_kmeans_k6__.jpg'
+caminho_comparacao_metodos = '08_comparacao_metodos__.jpg'
+caminho_comparacao_mascaras = '09_comparacao_mascaras__.jpg'
 
 formato_salvamento = [int(cv2.IMWRITE_JPEG_QUALITY), 98]
-
 
 def carregar_imagem_rgb(caminho):
 
@@ -236,7 +235,7 @@ def imagem_para_matriz_pixels(imagem):
 
 def aplicar_kmeans(matriz_pixels, k, altura, largura, tentativas=10):
 
-    criterio = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 0.2)
+    criterio = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 50, 0.5)
     _, etiquetas, centroides = cv2.kmeans(
         matriz_pixels,
         k,
@@ -370,49 +369,49 @@ def gerar_imagem_comparacao_mascaras(mascara_1, mascara_2):
 
 if __name__ == '__main__':
 
-    # 1. Carregue a imagem como uma imagem colorida RGB com níveis inteiros de 0 a 255
+    # carreguar imagem
     imagem_original = carregar_imagem_rgb(caminho_imagem)
     altura, largura = imagem_original.shape[:2]
 
-    # 2. Determine largura, altura, número de canais, tipo de dado e número total de pixels
+    # determinar medidas da imagem
     print('\nInformações da Imagem Original:')
     print_cabecalho()
     print_medidas_imagem(imagem_original)
 
-    # 3. Imprima no terminal o objeto de interesse
+    # imprimir no terminal o objeto de interesse
     print('\nObjeto de interesse: peça vermelha')
 
-    # 4. Aplique calcular_cromaticidade na imagem original
+    # calcular cromaticidade da imagem original
     imagem_chroma = calcular_cromaticidade(imagem_original)
 
-    # 5. Verifique a soma da cromaticidade e imprima no terminal
+    # verificar soma da cromaticidade
     soma_ok = verificar_soma_cromaticidade(imagem_chroma)
     print(f'\nVerificação r + g + b == 1 (pixels não nulos): {"Bem-sucedida" if soma_ok else "Falhou"}.')
 
-    # 6. Crie imagens cópias dos canais r e g de imagem_chroma
+    # canais r e g de imagem_chroma
     chroma_r_img = (imagem_chroma[:, :, 0] * 255).astype(np.uint8)
     chroma_g_img = (imagem_chroma[:, :, 1] * 255).astype(np.uint8)
 
-    # 7. Legende as duas imagens com x=64, y=64 e cor branca
+    # legendar imagens
     chroma_r_leg = legendar_imagem(chroma_r_img, 'Chroma r', 64, 64, 255)
     chroma_g_leg = legendar_imagem(chroma_g_img, 'Chroma g', 64, 64, 255)
 
-    # 8. Combine as duas imagens usando h_concat e salve
+    # combinar imagens
     cromaticidade_combinada = h_concat([chroma_r_leg, chroma_g_leg])
     salvar_imagem_rgb(caminho_cromaticidade, cromaticidade_combinada, formato_salvamento)
 
-    # 9. Medidas dos pixels do objeto de interesse
+    # pixels do objeto de interesse selecionados manualmente e suas medidas
     pixels_interesse = [
-        [582, 471],
-        [474, 472],
-        [457, 534],
-        [518, 585],
-        [542, 574],
-        [517, 468]
+        [805, 472],
+        [889, 512],
+        [864, 407],
+        [929, 410],
+        [826, 408],
+        [860, 520]
     ]
     imprimir_medidas_pixels_interesse(imagem_original, imagem_chroma, pixels_interesse)
 
-    # 10 e 11. Desenhar plano de cromaticidade com os pixels de interesse destacados
+    # desenhar plano de cromaticidade com os pixels de interesse destacados
     pontos_rg_interesse = [
         [float(imagem_chroma[v, u, 0]), float(imagem_chroma[v, u, 1])]
         for u, v in pixels_interesse
@@ -425,32 +424,30 @@ if __name__ == '__main__':
         pontos_destaque=pontos_rg_interesse
     )
 
-    # 12. Imprima os limites de cromaticidade utilizados
+    # os limites de cromaticidade selecionados
     print('\nLimites de cromaticidade utilizados: ')
-    print('r > 0.4')
-    print('g + 0.5*r < 0.6')
-    print('g + 0.5*r > 0.4')
+    print('r > 0.44')
+    print('g < 0.26')
 
-    # 13. Crie a máscara binária por cromaticidade
+    # criar máscara binária de cromaticidade
     canal_r_chroma = imagem_chroma[:, :, 0]
     canal_g_chroma = imagem_chroma[:, :, 1]
     mascara_croma = (
-        (canal_r_chroma > 0.4)
-        & ((canal_g_chroma + 0.5 * canal_r_chroma) < 0.6)
-        & ((canal_g_chroma + 0.5 * canal_r_chroma) > 0.4)
+        (canal_g_chroma < 0.26)
+        & (canal_r_chroma > 0.44)
     )
 
-    # 14. Aplique a máscara binária na imagem original
+    # aplicar máscara binária na imagem original
     imagem_objeto = np.zeros_like(imagem_original)
     imagem_objeto[mascara_croma] = imagem_original[mascara_croma]
 
-    # 15. Legende original, máscara binária (x255) e imagem_objeto
+    # legendar imagens
     original_leg = legendar_imagem(imagem_original, 'Original', 64, 64, (255, 255, 255))
     mascara_croma_uint8 = (mascara_croma.astype(np.uint8)) * 255
     mascara_croma_leg = legendar_imagem(mascara_croma_uint8, 'Máscara (Croma)', 64, 64, 255)
     imagem_objeto_leg = legendar_imagem(imagem_objeto, 'Objeto (Croma)', 64, 64, (255, 255, 255))
 
-    # 16. Combine com hv_concat (original, plano de cromaticidade salvo, máscara e objeto)
+    # combinar imagens
     imagem_plano_salva = carregar_imagem_rgb(caminho_plano_cromaticidade)
     imagem_plano_redim = cv2.resize(imagem_plano_salva, (largura, altura), interpolation=cv2.INTER_AREA)
 
@@ -460,51 +457,57 @@ if __name__ == '__main__':
     ])
     salvar_imagem_rgb(caminho_comparacao_croma, grade_croma, formato_salvamento)
 
-    # 17, 18 e 19. Converta imagem RGB em matriz (largura * altura x 3) float32 e confirme dimensão
+    # converter imagem RGB em matriz (largura * altura) X 3 float32 e confirmar dimensão
     matriz_pixels = imagem_para_matriz_pixels(imagem_original)
     total_pixels_esperado = largura * altura
     print(f'\nDimensão da matriz de pixels: {matriz_pixels.shape[0]} linhas x {matriz_pixels.shape[1]} colunas')
     print(f'Confirmação (largura * altura == {total_pixels_esperado}): {matriz_pixels.shape == (total_pixels_esperado, 3)}')
 
-    # 20, 21, 22, 23 e 24. K-means com K = 3
+    # K-means com K = 3
     etiquetas_k3, centroides_k3, imagem_k3 = aplicar_kmeans(matriz_pixels, 3, altura, largura)
+    
+    # imprimir centroides encontrados
     imprimir_centroides(centroides_k3, 3)
-    imagem_k3_leg = legendar_imagem(imagem_k3, 'K-means (K = 3)', 64, 64, (255, 255, 255))
 
+    # legendar e salvar imagem
+    imagem_k3_leg = legendar_imagem(imagem_k3, 'K-means (K = 3)', 64, 64, (255, 255, 255))
     combinado_k3 = h_concat([original_leg, imagem_k3_leg])
     salvar_imagem_rgb(caminho_kmeans_k3, combinado_k3, formato_salvamento)
 
-    # 25, 26, 27, 28 e 29. K-means para K = 2, K = 4 e K = 5
-    etiquetas_k2, centroides_k2, imagem_k2 = aplicar_kmeans(matriz_pixels, 2, altura, largura)
-    imprimir_centroides(centroides_k2, 2)
-    imagem_k2_leg = legendar_imagem(imagem_k2, 'K-means (K = 2)', 64, 64, (255, 255, 255))
-
+    # repetir K-means para K = 4, K = 5 e K = 6
     etiquetas_k4, centroides_k4, imagem_k4 = aplicar_kmeans(matriz_pixels, 4, altura, largura)
-    imprimir_centroides(centroides_k4, 4)
-    imagem_k4_leg = legendar_imagem(imagem_k4, 'K-means (K = 4)', 64, 64, (255, 255, 255))
-
     etiquetas_k5, centroides_k5, imagem_k5 = aplicar_kmeans(matriz_pixels, 5, altura, largura)
-    imprimir_centroides(centroides_k5, 5)
-    imagem_k5_leg = legendar_imagem(imagem_k5, 'K-means (K = 5)', 64, 64, (255, 255, 255))
+    etiquetas_k6, centroides_k6, imagem_k6 = aplicar_kmeans(matriz_pixels, 6, altura, largura)
 
+    # imprimir centroides para K = 4, K = 5 e K = 6
+    imprimir_centroides(centroides_k4, 4)
+    imprimir_centroides(centroides_k5, 5)
+    imprimir_centroides(centroides_k6, 6)
+
+    # legendar imagens
+    imagem_k4_leg = legendar_imagem(imagem_k4, 'K-means (K = 4)', 64, 64, (255, 255, 255))
+    imagem_k5_leg = legendar_imagem(imagem_k5, 'K-means (K = 5)', 64, 64, (255, 255, 255))
+    imagem_k6_leg = legendar_imagem(imagem_k6, 'K-means (K = 6)', 64, 64, (255, 255, 255))
+
+    # combinar imagens
     grade_kmeans = hv_concat([
-        [imagem_k2_leg, imagem_k3_leg],
-        [imagem_k4_leg, imagem_k5_leg]
+        [imagem_k3_leg, imagem_k4_leg],
+        [imagem_k5_leg, imagem_k6_leg]
     ])
     salvar_imagem_rgb(caminho_kmeans_comparacao, grade_kmeans, formato_salvamento)
 
-    # 30, 31 e 32. Novo K-means para K = 5 registrando SSE por iteração e gerando gráfico
-    historico_sse_k5 = kmeans_com_historico_sse(matriz_pixels, 5)
+    # novo K-means para K = 6 registrando SSE por iteração e gerando gráfico
+    historico_sse_k6 = kmeans_com_historico_sse(matriz_pixels, 6)
     desenhar_grafico_sse(
-        historico_sse_k5,
-        'Evolução do SSE por Iteração no K-means (K = 5)',
-        caminho_sse_k5
+        historico_sse_k6,
+        'Evolução do SSE por Iteração no K-means (K = 6)',
+        caminho_sse_k6
     )
 
-    # 33 e 34. Selecione e imprima o centróide de K = 5 que melhor representa os 6 pontos de interesse
+    # selecionar e imprimir o centróide de K = 6 que melhor representa os 6 pontos de interesse
     indice_centroide_escolhido, centroide_escolhido = selecionar_centroide_interesse(
         imagem_original,
-        centroides_k5,
+        centroides_k6,
         pixels_interesse
     )
     print(
@@ -512,43 +515,50 @@ if __name__ == '__main__':
         f'({centroide_escolhido[0]:.2f}, {centroide_escolhido[1]:.2f}, {centroide_escolhido[2]:.2f})'
     )
 
-    # 35, 36, 37 e 38. Máscara K-means (K = 5), imagem segmentada, legendas e hv_concat
-    mascara_kmeans = (etiquetas_k5 == indice_centroide_escolhido)
+    # máscara K-means (K = 6)
+    mascara_kmeans = (etiquetas_k6 == indice_centroide_escolhido)
+
+    # aplicação da máscara K-means (K = 6)
     imagem_objeto_kmeans = np.zeros_like(imagem_original)
     imagem_objeto_kmeans[mascara_kmeans] = imagem_original[mascara_kmeans]
 
+    # preparar imagens
     mascara_kmeans_uint8 = (mascara_kmeans.astype(np.uint8)) * 255
     mascara_kmeans_leg = legendar_imagem(mascara_kmeans_uint8, 'Máscara (K-means)', 64, 64, 255)
     imagem_objeto_kmeans_leg = legendar_imagem(imagem_objeto_kmeans, 'Objeto (K-means)', 64, 64, (255, 255, 255))
 
+    # combinar imagens
     grade_kmeans_k5 = hv_concat([
-        [original_leg, imagem_k5_leg],
+        [original_leg, imagem_k6_leg],
         [para_rgb(mascara_kmeans_leg), imagem_objeto_kmeans_leg]
     ])
-    salvar_imagem_rgb(caminho_comparacao_kmeans_k5, grade_kmeans_k5, formato_salvamento)
+    salvar_imagem_rgb(caminho_comparacao_kmeans_k6, grade_kmeans_k5, formato_salvamento)
 
-    # 39. Análise comparativa das duas máscaras
+    # análise comparativa das duas máscaras
     analisar_mascara(mascara_croma, pixels_interesse, 'Máscara (Croma)')
     analisar_mascara(mascara_kmeans, pixels_interesse, 'Máscara (K-means)')
 
-    # 40. Combine em hv_concat as máscaras e objetos segmentados pelos dois métodos
+    # combinar imagens
     grade_metodos = hv_concat([
         [para_rgb(mascara_croma_leg), para_rgb(mascara_kmeans_leg)],
         [imagem_objeto_leg, imagem_objeto_kmeans_leg]
     ])
     salvar_imagem_rgb(caminho_comparacao_metodos, grade_metodos, formato_salvamento)
 
-    # 41. Cálculo da interseção, união e Índice de Jaccard
+    # cálculo de interseção, união e índice de Jaccard
     intersecao = int(np.sum(mascara_croma & mascara_kmeans))
     uniao = int(np.sum(mascara_croma | mascara_kmeans))
     indice_jaccard = (intersecao / uniao) if uniao > 0 else 0.0
 
+    # impressão das medidas
     print('\nComparação Quantitativa entre as Máscaras:')
     print(f'Pixels na interseção: {intersecao}')
     print(f'Pixels na união: {uniao}')
     print(f'Índice de Jaccard (IoU): {indice_jaccard:.4f}')
 
-    # 42 e 43. Imagem colorida RGB de comparação entre as máscaras, legendada e salva
+    # imagem colorida RGB de comparação entre as máscaras
     imagem_comp_mascaras = gerar_imagem_comparacao_mascaras(mascara_croma, mascara_kmeans)
+
+    # preparar e salvar imagem
     imagem_comp_mascaras_leg = legendar_imagem(imagem_comp_mascaras, 'Comparação de Máscaras', 64, 64, (255, 255, 255))
     salvar_imagem_rgb(caminho_comparacao_mascaras, imagem_comp_mascaras_leg, formato_salvamento)
