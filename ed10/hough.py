@@ -318,8 +318,8 @@ def selecionar_picos_hough(
 
 def calcular_inclinacao_reta_opencv(theta_graus):
 
-    # Normal da reta tem ângulo theta_graus em relação ao eixo horizontal u.
-    # A reta em si é perpendicular à normal, com ângulo (theta_graus + 90) graus.
+    # normal da reta tem ângulo theta_graus em relação ao eixo horizontal u.
+    # a reta em si é perpendicular à normal, com ângulo (theta_graus + 90) graus.
     inclinacao = (theta_graus + 90.0) % 180.0
     if inclinacao > 90.0:
         inclinacao -= 180.0
@@ -378,30 +378,29 @@ def imprimir_tabela_inclinacoes(picos, titulo=None):
 
 if __name__ == '__main__':
 
-    # 1. Carregar imagem RGB uint8 (0 a 255)
+    # carregar imagem
     imagem_original = carregar_imagem_rgb(caminho_imagem)
     altura, largura = imagem_original.shape[:2]
 
-    # 2. Determinar e apresentar medidas em formato tabular
+    # determinar e apresentar medidas
     print('\nInformações da Imagem Original:')
     print_cabecalho()
     print_medidas_imagem(imagem_original)
 
-    # 3. Converter imagem original para tons de cinza
+    # converter imagem original para tons de cinza
     imagem_cinza = cv2.cvtColor(imagem_original, cv2.COLOR_RGB2GRAY)
 
-    # 4 e 5. Legendar original e escala de cinza (x=64, y=64, cor preta) e combinar com h_concat
+    # legendar e combinar
     original_leg = legendar_imagem(imagem_original, 'Original', 64, 64, (0, 0, 0))
     cinza_leg = legendar_imagem(imagem_cinza, 'Escala de Cinza', 64, 64, 0)
     combinado_cinza = h_concat([original_leg, para_rgb(cinza_leg)])
     salvar_imagem_rgb(caminho_original_cinza, combinado_cinza, formato_salvamento)
 
-    # 6, 7, 8 e 9. Detector de bordas Canny na imagem em escala de cinza
+    # detector de bordas Canny na imagem escala de cinza
     canny_limiar_baixo = 50
     canny_limiar_alto = 150
     canny_tamanho_abertura = 3
     canny_l2_gradiente = False
-
     imagem_canny = cv2.Canny(
         imagem_cinza,
         canny_limiar_baixo,
@@ -410,23 +409,26 @@ if __name__ == '__main__':
         L2gradient=canny_l2_gradiente
     )
 
+    # imprimir medidas
     print('\nParâmetros utilizados na detecção de bordas Canny:')
     print(f'Limiar inferior: {canny_limiar_baixo}')
     print(f'Limiar superior: {canny_limiar_alto}')
     print(f'Tamanho da abertura (apertureSize): {canny_tamanho_abertura}')
     print(f'Gradiente L2 (L2gradient): {canny_l2_gradiente}')
 
+    # legendar e combinar
     canny_leg = legendar_imagem(imagem_canny, 'Canny', 64, 64, 255)
     combinado_canny = h_concat([para_rgb(cinza_leg), para_rgb(canny_leg)])
     salvar_imagem_rgb(caminho_cinza_canny, combinado_canny, formato_salvamento)
 
-    # 10 e 11. Transformada de Hough na imagem resultante de Canny
+    # transformada de Hough na imagem Canny
     dados_hough = calcular_transformada_hough(
         imagem_canny,
         resolucao_rho=2.0,
         resolucao_theta_graus=1.0
     )
 
+    # obter medidas
     valores_rho = dados_hough['valores_rho']
     valores_theta_graus = dados_hough['valores_theta_graus']
     matriz_acumuladora = dados_hough['acumulador']
@@ -436,6 +438,7 @@ if __name__ == '__main__':
     resolucao_rho = dados_hough['resolucao_rho']
     resolucao_theta_graus = dados_hough['resolucao_theta_graus']
 
+    # imprimir medidas
     print('\n11.1 Valores discretizados de rho:')
     print(valores_rho)
 
@@ -452,7 +455,7 @@ if __name__ == '__main__':
         f'delta_theta = {resolucao_theta_graus:.4f} graus ({dados_hough["resolucao_theta_rad"]:.6f} rad)'
     )
 
-    # 12 e 13. Heatmap da matriz acumuladora
+    # heatmap da matriz acumuladora
     gerar_heatmap_hough(
         matriz_acumuladora,
         valores_rho,
@@ -461,7 +464,7 @@ if __name__ == '__main__':
         caminho_heatmap_hough
     )
 
-    # 14, 15, 16, 17, 18, 19, 20 e 21. Seleção de 5 picos sem limiar, heatmap com picos e retas
+    # seleção de 5 picos sem limiar
     picos_top5 = selecionar_picos_hough(
         matriz_acumuladora,
         valores_rho,
@@ -470,8 +473,10 @@ if __name__ == '__main__':
         limiar_minimo=None
     )
 
+    # imprimir medidas dos picos
     imprimir_tabela_picos(picos_top5, '\nPicos selecionados (N = 5, sem limiar)')
 
+    # gerar heatmap marcando picos
     indices_top5 = [(p['indice_rho'], p['indice_theta']) for p in picos_top5]
     gerar_heatmap_hough(
         matriz_acumuladora,
@@ -482,39 +487,46 @@ if __name__ == '__main__':
         indices_destaque=indices_top5
     )
 
+    # imagem das retas desenhadas
     imagem_retas_top5 = desenhar_retas_hough(imagem_original, picos_top5, cor=(0, 255, 0), espessura=2)
-    retas_top5_leg = legendar_imagem(imagem_retas_top5, 'Retas (N = 5)', 64, 64, (0, 0, 0))
 
+    # legendar e combinar
+    retas_top5_leg = legendar_imagem(imagem_retas_top5, 'Retas (N = 5)', 64, 64, (0, 0, 0))
     combinado_retas_hough = h_concat([
         para_rgb(canny_leg),
         retas_top5_leg
     ])
     salvar_imagem_rgb(caminho_retas_canny_hough, combinado_retas_hough, formato_salvamento)
 
+    # imprimir medidas
     imprimir_tabela_inclinacoes(
         picos_top5,
         '\nRelação entre parâmetros da normal e inclinação das retas (N = 5)'
     )
 
-    # 22, 23, 24, 25, 26, 27 e 28. Influência do limiar de votação
+    # influência do limiar de votação
     max_votos = int(np.max(matriz_acumuladora))
     limiar_t1 = int(0.33 * max_votos)
     limiar_t2 = int(0.375 * max_votos)
     limiar_t3 = int(0.5 * max_votos)
 
+    # imprimir medidas
     print(f'\nMaior número de votos na matriz acumuladora (max_votos): {max_votos}')
     print(f'Limiares definidos: limiar_t1 = {limiar_t1}, limiar_t2 = {limiar_t2}, limiar_t3 = {limiar_t3}')
 
+    # selecionar picos para limiares
     picos_t1 = selecionar_picos_hough(matriz_acumuladora, valores_rho, valores_theta_graus, num_picos=None, limiar_minimo=limiar_t1)
     picos_t2 = selecionar_picos_hough(matriz_acumuladora, valores_rho, valores_theta_graus, num_picos=None, limiar_minimo=limiar_t2)
     picos_t3 = selecionar_picos_hough(matriz_acumuladora, valores_rho, valores_theta_graus, num_picos=None, limiar_minimo=limiar_t3)
 
+    # agrupar dados
     listas_limiares = [
         ('limiar_t1', limiar_t1, picos_t1),
         ('limiar_t2', limiar_t2, picos_t2),
         ('limiar_t3', limiar_t3, picos_t3)
     ]
 
+    # imprimir dados
     print('\nResumo por limiar de votação:')
     print_cabecalho(['Lim. Min. Votos', 'Picos Aceitos', 'Linhas Detectadas'])
     for _, lim_val, lista_p in listas_limiares:
@@ -523,10 +535,12 @@ if __name__ == '__main__':
     for rotulo_lim, lim_val, lista_p in listas_limiares:
         imprimir_tabela_picos(lista_p, f'\nPicos para {rotulo_lim} (limiar = {lim_val})')
 
+    # desenhar retas nas 3 imagens
     img_t1 = desenhar_retas_hough(imagem_original, picos_t1, cor=(0, 255, 0), espessura=2)
     img_t2 = desenhar_retas_hough(imagem_original, picos_t2, cor=(0, 255, 0), espessura=2)
     img_t3 = desenhar_retas_hough(imagem_original, picos_t3, cor=(0, 255, 0), espessura=2)
 
+    # legendar e combinar
     img_t1_leg = legendar_imagem(img_t1, f'Retas (min_votos = {limiar_t1})', 64, 64, (0, 0, 0))
     img_t2_leg = legendar_imagem(img_t2, f'Retas (min_votos = {limiar_t2})', 64, 64, (0, 0, 0))
     img_t3_leg = legendar_imagem(img_t3, f'Retas (min_votos = {limiar_t3})', 64, 64, (0, 0, 0))
@@ -534,10 +548,11 @@ if __name__ == '__main__':
     combinado_limiares = h_concat([img_t1_leg, img_t2_leg, img_t3_leg])
     salvar_imagem_rgb(caminho_retas_limiares, combinado_limiares, formato_salvamento)
 
-    # 29, 30, 31, 32, 33, 34 e 35. Influência da resolução de theta (0.5x e 2x)
+    # influência da resolução de theta (2x e 4x)
     res_theta_quad = resolucao_theta_graus * 4.0
     res_theta_dobro = resolucao_theta_graus * 2.0
 
+    # calcular hough de novo
     hough_4x = calcular_transformada_hough(
         imagem_canny,
         resolucao_rho=resolucao_rho,
@@ -549,6 +564,7 @@ if __name__ == '__main__':
         resolucao_theta_graus=res_theta_dobro
     )
 
+    # imprimir medidas
     print('\nDimensões das matrizes acumuladoras por resolução de theta:')
     print_cabecalho(['Configuração', 'Delta_theta (deg)', 'Linhas (rho)', 'Colunas (theta)', 'Dimensões'])
     print(
@@ -564,13 +580,7 @@ if __name__ == '__main__':
         f"{hough_4x['acumulador'].shape[0]:<12} | {hough_4x['acumulador'].shape[1]:<15} | {str(hough_4x['acumulador'].shape)}"
     )
 
-    picos_4x = selecionar_picos_hough(
-        hough_4x['acumulador'],
-        hough_4x['valores_rho'],
-        hough_4x['valores_theta_graus'],
-        num_picos=5,
-        limiar_minimo=None
-    )
+    # selecionar picos novamente
     picos_2x = selecionar_picos_hough(
         hough_2x['acumulador'],
         hough_2x['valores_rho'],
@@ -578,10 +588,19 @@ if __name__ == '__main__':
         num_picos=5,
         limiar_minimo=None
     )
+    picos_4x = selecionar_picos_hough(
+        hough_4x['acumulador'],
+        hough_4x['valores_rho'],
+        hough_4x['valores_theta_graus'],
+        num_picos=5,
+        limiar_minimo=None
+    )
 
+    # imprimir dados
     imprimir_tabela_picos(picos_2x, '\nPicos selecionados (N = 5) - Resolução de theta 2.0x')
     imprimir_tabela_picos(picos_4x, '\nPicos selecionados (N = 5) - Resolução de theta 4.0x')
 
+    # imprimir comparação
     print('\nComparação dos 5 picos entre Resolução Inicial (1.0x), 4.0x e 2.0x:')
     print_cabecalho([
         'Pico',
@@ -599,15 +618,18 @@ if __name__ == '__main__':
         s4 = f"{p4['rho']:<8.2f} | {p4['theta_graus']:<10.2f} | {p4['votos']:<10}" if p4 else f"{'-':<8} | {'-':<10} | {'-':<10}"
         print(f"{i + 1:<4} | {s1} | {s2} | {s4}")
 
+    # desenhar retas nas imagens para resoluções
     img_res_2x = desenhar_retas_hough(imagem_original, picos_2x, cor=(0, 255, 0), espessura=2)
     img_res_4x = desenhar_retas_hough(imagem_original, picos_4x, cor=(0, 255, 0), espessura=2)
 
+    # legendar e combinar
     img_res_2x_leg = legendar_imagem(img_res_2x, 'Resolução 2x Pior', 64, 64, (0, 0, 0))
     img_res_4x_leg = legendar_imagem(img_res_4x, 'Resolução 4x Pior', 64, 64, (0, 0, 0))
 
     combinado_resolucoes = h_concat([retas_top5_leg, img_res_2x_leg, img_res_4x_leg])
     salvar_imagem_rgb(caminho_retas_resolucoes, combinado_resolucoes, formato_salvamento)
 
+    # gerar heatmaps 2x e 4x
     indices_2x = [(p['indice_rho'], p['indice_theta']) for p in picos_2x]
     gerar_heatmap_hough(
         hough_2x['acumulador'],
@@ -628,7 +650,7 @@ if __name__ == '__main__':
         indices_destaque=indices_4x
     )
 
-    # 35b - 41. Nova aplicação de Canny deteriorado (limiares altos para suprimir bordas fracas/interrompidas)
+    # nova aplicação de Canny deteriorado (limiares ruins que adicionam mais ruído e grupos de pixels desconectados)
     canny_piorado_baixo = 20
     canny_piorado_alto = 70
     imagem_canny_piorado = cv2.Canny(
@@ -639,20 +661,24 @@ if __name__ == '__main__':
         L2gradient=canny_l2_gradiente
     )
 
+    # contar pixels nos dois canny
     pixels_canny_inicial = int(np.sum(imagem_canny > 0))
     pixels_canny_piorado = int(np.sum(imagem_canny_piorado > 0))
 
+    # imprimir comparação
     print('\nComparação de pixels de borda (Canny inicial vs. Canny deteriorado):')
     print(f'Pixels de borda - Canny inicial ({canny_limiar_baixo}, {canny_limiar_alto}): {pixels_canny_inicial}')
     print(f'Pixels de borda - Canny deteriorado ({canny_piorado_baixo}, {canny_piorado_alto}): {pixels_canny_piorado}')
     print(f'Diferença absoluta: {abs(pixels_canny_inicial - pixels_canny_piorado)} pixels')
 
+    # calcular transformada hough de novo
     hough_piorado = calcular_transformada_hough(
         imagem_canny_piorado,
         resolucao_rho=resolucao_rho,
         resolucao_theta_graus=resolucao_theta_graus
     )
 
+    # selecionar picos de novo
     picos_piorado = selecionar_picos_hough(
         hough_piorado['acumulador'],
         hough_piorado['valores_rho'],
@@ -661,8 +687,10 @@ if __name__ == '__main__':
         limiar_minimo=None
     )
 
+    # imprimir dados
     imprimir_tabela_picos(picos_piorado, '\nPicos selecionados (N = 5) - Canny Deteriorado')
 
+    # gerar heatmap de novo
     indices_piorado = [(p['indice_rho'], p['indice_theta']) for p in picos_piorado]
     gerar_heatmap_hough(
         hough_piorado['acumulador'],
@@ -673,6 +701,7 @@ if __name__ == '__main__':
         indices_destaque=indices_piorado
     )
 
+    # legendar e combinar
     canny_piorado_leg = legendar_imagem(imagem_canny_piorado, 'Canny Deteriorado', 64, 64, 255)
     img_retas_piorado = desenhar_retas_hough(imagem_original, picos_piorado, cor=(0, 255, 0), espessura=2)
     retas_piorado_leg = legendar_imagem(img_retas_piorado, 'Retas (Canny Deteriorado)', 64, 64, (0, 0, 0))
@@ -680,10 +709,11 @@ if __name__ == '__main__':
     combinado_piorado = h_concat([para_rgb(canny_piorado_leg), retas_piorado_leg])
     salvar_imagem_rgb(caminho_retas_canny_piorado, combinado_piorado, formato_salvamento)
 
-    # 42 e 43. Pico mais alto da matriz acumuladora inicial e reta única
+    # pico mais alto da matriz acumuladora inicial e reta única
     pico_mais_alto = picos_top5[0]
     inclinacao_pico_mais_alto = calcular_inclinacao_reta_opencv(pico_mais_alto['theta_graus'])
 
+    # imprimir medidas
     print('\nParâmetros do pico mais alto da matriz acumuladora inicial:')
     print(f"Índice na matriz acumuladora (idx_rho, idx_theta): ({pico_mais_alto['indice_rho']}, {pico_mais_alto['indice_theta']})")
     print(f"rho (normal): {pico_mais_alto['rho']:.2f} pixels")
@@ -691,6 +721,7 @@ if __name__ == '__main__':
     print(f"Número de votos: {pico_mais_alto['votos']}")
     print(f"Inclinação estimada da reta: {inclinacao_pico_mais_alto:.2f} graus")
 
+    # desenhar imagem final de reta única
     img_reta_unica = desenhar_retas_hough(imagem_original, [pico_mais_alto], cor=(0, 255, 0), espessura=2)
     reta_unica_leg = legendar_imagem(img_reta_unica, 'Reta Única', 64, 64, (0, 0, 0))
     salvar_imagem_rgb(caminho_reta_unica, reta_unica_leg, formato_salvamento)
