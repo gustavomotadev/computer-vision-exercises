@@ -10,8 +10,8 @@ caminho_heatmap_picos = '04_heatmap_picos__.jpg'
 caminho_retas_canny_hough = '05_retas_canny_hough__.jpg'
 caminho_retas_limiares = '06_retas_limiares__.jpg'
 caminho_retas_resolucoes = '07_retas_resolucoes__.jpg'
-caminho_heatmap_res_05x = '08_heatmap_res_05x__.jpg'
-caminho_heatmap_res_2x = '09_heatmap_res_2x__.jpg'
+caminho_heatmap_res_2x = '08_heatmap_res_2x__.jpg'
+caminho_heatmap_res_4x = '09_heatmap_res_4x__.jpg'
 caminho_heatmap_canny_piorado = '10_heatmap_canny_piorado__.jpg'
 caminho_retas_canny_piorado = '11_retas_canny_piorado__.jpg'
 caminho_reta_unica = '12_reta_unica__.jpg'
@@ -423,7 +423,7 @@ if __name__ == '__main__':
     # 10 e 11. Transformada de Hough na imagem resultante de Canny
     dados_hough = calcular_transformada_hough(
         imagem_canny,
-        resolucao_rho=1.0,
+        resolucao_rho=2.0,
         resolucao_theta_graus=1.0
     )
 
@@ -535,13 +535,13 @@ if __name__ == '__main__':
     salvar_imagem_rgb(caminho_retas_limiares, combinado_limiares, formato_salvamento)
 
     # 29, 30, 31, 32, 33, 34 e 35. Influência da resolução de theta (0.5x e 2x)
-    res_theta_metade = resolucao_theta_graus * 0.5
+    res_theta_quad = resolucao_theta_graus * 4.0
     res_theta_dobro = resolucao_theta_graus * 2.0
 
-    hough_05x = calcular_transformada_hough(
+    hough_4x = calcular_transformada_hough(
         imagem_canny,
         resolucao_rho=resolucao_rho,
-        resolucao_theta_graus=res_theta_metade
+        resolucao_theta_graus=res_theta_quad
     )
     hough_2x = calcular_transformada_hough(
         imagem_canny,
@@ -556,18 +556,18 @@ if __name__ == '__main__':
         f"{matriz_acumuladora.shape[0]:<12} | {matriz_acumuladora.shape[1]:<15} | {str(matriz_acumuladora.shape)}"
     )
     print(
-        f"{'Resolução 0.5x':<14} | {res_theta_metade:<17.2f} | "
-        f"{hough_05x['acumulador'].shape[0]:<12} | {hough_05x['acumulador'].shape[1]:<15} | {str(hough_05x['acumulador'].shape)}"
-    )
-    print(
         f"{'Resolução 2.0x':<14} | {res_theta_dobro:<17.2f} | "
         f"{hough_2x['acumulador'].shape[0]:<12} | {hough_2x['acumulador'].shape[1]:<15} | {str(hough_2x['acumulador'].shape)}"
     )
+    print(
+        f"{'Resolução 4.0x':<14} | {res_theta_quad:<17.2f} | "
+        f"{hough_4x['acumulador'].shape[0]:<12} | {hough_4x['acumulador'].shape[1]:<15} | {str(hough_4x['acumulador'].shape)}"
+    )
 
-    picos_05x = selecionar_picos_hough(
-        hough_05x['acumulador'],
-        hough_05x['valores_rho'],
-        hough_05x['valores_theta_graus'],
+    picos_4x = selecionar_picos_hough(
+        hough_4x['acumulador'],
+        hough_4x['valores_rho'],
+        hough_4x['valores_theta_graus'],
         num_picos=5,
         limiar_minimo=None
     )
@@ -579,44 +579,34 @@ if __name__ == '__main__':
         limiar_minimo=None
     )
 
-    imprimir_tabela_picos(picos_05x, '\nPicos selecionados (N = 5) - Resolução de theta 0.5x')
     imprimir_tabela_picos(picos_2x, '\nPicos selecionados (N = 5) - Resolução de theta 2.0x')
+    imprimir_tabela_picos(picos_4x, '\nPicos selecionados (N = 5) - Resolução de theta 4.0x')
 
-    print('\nComparação dos 5 picos entre Resolução Inicial (1.0x), 0.5x e 2.0x:')
+    print('\nComparação dos 5 picos entre Resolução Inicial (1.0x), 4.0x e 2.0x:')
     print_cabecalho([
         'Pico',
         'rho_1x', 'theta_1x', 'votos_1x',
-        'rho_0.5x', 'theta_0.5x', 'votos_0.5x',
-        'rho_2x', 'theta_2x', 'votos_2x'
+        'rho_2x', 'theta_2x', 'votos_2x',
+        'rho_4x', 'theta_4x', 'votos_4x'
     ])
     for i in range(5):
         p1 = picos_top5[i] if i < len(picos_top5) else None
-        p05 = picos_05x[i] if i < len(picos_05x) else None
         p2 = picos_2x[i] if i < len(picos_2x) else None
+        p4 = picos_4x[i] if i < len(picos_4x) else None
 
         s1 = f"{p1['rho']:<6.2f} | {p1['theta_graus']:<8.2f} | {p1['votos']:<8}" if p1 else f"{'-':<6} | {'-':<8} | {'-':<8}"
-        s05 = f"{p05['rho']:<8.2f} | {p05['theta_graus']:<10.2f} | {p05['votos']:<10}" if p05 else f"{'-':<8} | {'-':<10} | {'-':<10}"
         s2 = f"{p2['rho']:<6.2f} | {p2['theta_graus']:<8.2f} | {p2['votos']:<8}" if p2 else f"{'-':<6} | {'-':<8} | {'-':<8}"
-        print(f"{i + 1:<4} | {s1} | {s05} | {s2}")
+        s4 = f"{p4['rho']:<8.2f} | {p4['theta_graus']:<10.2f} | {p4['votos']:<10}" if p4 else f"{'-':<8} | {'-':<10} | {'-':<10}"
+        print(f"{i + 1:<4} | {s1} | {s2} | {s4}")
 
-    img_res_05x = desenhar_retas_hough(imagem_original, picos_05x, cor=(0, 255, 0), espessura=2)
     img_res_2x = desenhar_retas_hough(imagem_original, picos_2x, cor=(0, 255, 0), espessura=2)
+    img_res_4x = desenhar_retas_hough(imagem_original, picos_4x, cor=(0, 255, 0), espessura=2)
 
-    img_res_05x_leg = legendar_imagem(img_res_05x, 'Resolução 0.5x', 64, 64, (0, 0, 0))
-    img_res_2x_leg = legendar_imagem(img_res_2x, 'Resolução 2x', 64, 64, (0, 0, 0))
+    img_res_2x_leg = legendar_imagem(img_res_2x, 'Resolução 2x Pior', 64, 64, (0, 0, 0))
+    img_res_4x_leg = legendar_imagem(img_res_4x, 'Resolução 4x Pior', 64, 64, (0, 0, 0))
 
-    combinado_resolucoes = h_concat([retas_top5_leg, img_res_05x_leg, img_res_2x_leg])
+    combinado_resolucoes = h_concat([retas_top5_leg, img_res_2x_leg, img_res_4x_leg])
     salvar_imagem_rgb(caminho_retas_resolucoes, combinado_resolucoes, formato_salvamento)
-
-    indices_05x = [(p['indice_rho'], p['indice_theta']) for p in picos_05x]
-    gerar_heatmap_hough(
-        hough_05x['acumulador'],
-        hough_05x['valores_rho'],
-        hough_05x['valores_theta_graus'],
-        f'Matriz Acumuladora - Resolução theta = {res_theta_metade:.2f} deg (0.5x)',
-        caminho_heatmap_res_05x,
-        indices_destaque=indices_05x
-    )
 
     indices_2x = [(p['indice_rho'], p['indice_theta']) for p in picos_2x]
     gerar_heatmap_hough(
@@ -628,9 +618,19 @@ if __name__ == '__main__':
         indices_destaque=indices_2x
     )
 
+    indices_4x = [(p['indice_rho'], p['indice_theta']) for p in picos_4x]
+    gerar_heatmap_hough(
+        hough_4x['acumulador'],
+        hough_4x['valores_rho'],
+        hough_4x['valores_theta_graus'],
+        f'Matriz Acumuladora - Resolução theta = {res_theta_quad:.2f} deg (4.0x)',
+        caminho_heatmap_res_4x,
+        indices_destaque=indices_4x
+    )
+
     # 35b - 41. Nova aplicação de Canny deteriorado (limiares altos para suprimir bordas fracas/interrompidas)
-    canny_piorado_baixo = 180
-    canny_piorado_alto = 240
+    canny_piorado_baixo = 20
+    canny_piorado_alto = 70
     imagem_canny_piorado = cv2.Canny(
         imagem_cinza,
         canny_piorado_baixo,
@@ -675,7 +675,7 @@ if __name__ == '__main__':
 
     canny_piorado_leg = legendar_imagem(imagem_canny_piorado, 'Canny Deteriorado', 64, 64, 255)
     img_retas_piorado = desenhar_retas_hough(imagem_original, picos_piorado, cor=(0, 255, 0), espessura=2)
-    retas_piorado_leg = legendar_imagem(img_retas_piorado, 'Retas (Canny Deteriorado)', 64, 64, (255, 255, 255))
+    retas_piorado_leg = legendar_imagem(img_retas_piorado, 'Retas (Canny Deteriorado)', 64, 64, (0, 0, 0))
 
     combinado_piorado = h_concat([para_rgb(canny_piorado_leg), retas_piorado_leg])
     salvar_imagem_rgb(caminho_retas_canny_piorado, combinado_piorado, formato_salvamento)
@@ -692,5 +692,5 @@ if __name__ == '__main__':
     print(f"Inclinação estimada da reta: {inclinacao_pico_mais_alto:.2f} graus")
 
     img_reta_unica = desenhar_retas_hough(imagem_original, [pico_mais_alto], cor=(0, 255, 0), espessura=2)
-    reta_unica_leg = legendar_imagem(img_reta_unica, 'Reta Única', 64, 64, (255, 255, 255))
+    reta_unica_leg = legendar_imagem(img_reta_unica, 'Reta Única', 64, 64, (0, 0, 0))
     salvar_imagem_rgb(caminho_reta_unica, reta_unica_leg, formato_salvamento)
