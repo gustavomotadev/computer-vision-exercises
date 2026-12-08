@@ -153,7 +153,7 @@ def remocao_ruido(imagem_binaria):
     binaria_final = np.zeros_like(imagem_binaria, dtype=np.uint8)
     cv2.drawContours(binaria_final, contornos, contourIdx=escolhido, color=255, thickness=cv2.FILLED)
 
-    return binaria_final
+    return binaria_final, contornos[escolhido]
 
 def obter_indices_teste(total_quadros, numero_quadros):
 
@@ -180,7 +180,7 @@ def testar_segmentacao(video, total_quadros, numero_quadros):
 
         quadro = obter_quadro(video, indice)
 
-        resultado = remocao_ruido(segmentacao(quadro))
+        resultado, _ = remocao_ruido(segmentacao(quadro))
 
         cv2.imwrite(f"quadros\\quadro_{indice}__.jpg", resultado, formato_salvamento)
 
@@ -220,7 +220,7 @@ def produzir_video_segmentado(video, medidas, caminho):
             break
         quadro = cv2.cvtColor(quadro, cv2.COLOR_BGR2RGB)
     
-        resultado = remocao_ruido(segmentacao(quadro))
+        resultado, _ = remocao_ruido(segmentacao(quadro))
 
         u_c, v_c, theta_rad = calcular_centroide_orientacao(resultado)
         theta_rad = ajustar_orientacao(theta_rad, ultimo_theta_rad)
@@ -266,6 +266,91 @@ def calcular_centroide_orientacao(imagem_binaria):
 
     return u_c, v_c, theta_rad
 
+def legendar_imagem(imagem, legenda, x, y, cor):
+
+    cv2.putText(
+        imagem,
+        text=legenda,
+        org=(x, y),
+        fontFace=cv2.FONT_HERSHEY_SIMPLEX,
+        fontScale=2.5,
+        color=cor,
+        thickness=1,
+        lineType=cv2.LINE_AA
+    )
+
+    return imagem
+
+def desenhar_orientacao(imagem, centroid_u, centroid_v, orientacao):
+
+    u1 = centroid_u - math.cos(orientacao)*200
+    v1 = centroid_v + math.sin(orientacao)*200
+    u2 = centroid_u + math.cos(orientacao)*200
+    v2 = centroid_v - math.sin(orientacao)*200
+
+    cv2.arrowedLine(
+        imagem,
+        (round(u1), round(v1)),
+        (round(u2), round(v2)),
+        (255, 255, 0),
+        thickness=12,
+        line_type=cv2.LINE_AA,
+        shift=0,
+        tipLength=0.15
+    )
+
+def produzir_video_anotado(video, medidas, caminho):
+
+    nome, _ = caminho.rsplit(".", 1)
+    caminho = f"{nome}_anotado.mp4"
+
+    saida = cv2.VideoWriter(caminho, cv2.VideoWriter_fourcc(*'mp4v'), 
+        medidas['taxa_quadros'], (medidas['largura'], medidas['altura']))
+    if not saida.isOpened():
+        return False
+
+    retorno = video.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    if not retorno:
+        return False
+
+    print(f'Gerando arquivo {caminho}:')
+    counter = 0
+    ultimo_theta_rad = 0
+    while True:
+        retorno, quadro = video.read()
+        print(f'\r{'Quadro '+str(counter)+('.'*(counter%4)):<20}', end='')
+        counter += 1
+        if not retorno:
+            break
+        # bgr para rgb (leitura é bgr por padrão)
+        quadro = cv2.cvtColor(quadro, cv2.COLOR_BGR2RGB)
+
+        # segmentacao
+        binario, contorno = remocao_ruido(segmentacao(quadro))
+
+        # obter centroide e orientacao
+        u_c, v_c, theta_rad = calcular_centroide_orientacao(binario)
+        theta_rad = ajustar_orientacao(theta_rad, ultimo_theta_rad)
+        ultimo_theta_rad = theta_rad
+
+        # anotar imagem
+        cv2.drawContours(quadro, [contorno], contourIdx=0, color=(255, 0, 0), thickness=cv2.FILLED)
+        cv2.drawContours(quadro, [contorno], contourIdx=0, color=(0, 255, 0), thickness=5)
+        cv2.circle(quadro, (round(u_c), round(v_c)), 30, (0, 255, 255), cv2.FILLED, cv2.LINE_AA, 0)
+        desenhar_orientacao(quadro, u_c, v_c, theta_rad)
+        legenda_cent_ori = f'Centroide: {u_c:.1f} px, {v_c:.1f} px | Orientação: {np.rad2deg(theta_rad):.1f}°'
+        legendar_imagem(quadro, legenda_cent_ori, 32, 80, (255, 0, 0))
+        # rgb para bgr (escrita é bgr por padrão)
+        quadro = cv2.cvtColor(quadro, cv2.COLOR_RGB2BGR)
+        # salvar
+        saida.write(quadro)
+
+    saida.release()
+
+    print(f'\nArquivo {caminho} salvo.\n')
+
+    return True
+
 if __name__ == '__main__':
 
     if len(sys.argv) < 2:
@@ -282,6 +367,8 @@ if __name__ == '__main__':
 
     # testar_segmentacao(video_original, medidas['total_quadros'], 10)
 
-    produzir_video_segmentado(video_original, medidas, caminho_video)
+    # produzir_video_segmentado(video_original, medidas, caminho_video)
 
+    produzir_video_anotado(video_original, medidas, caminho_video)
+    
     video_original.release()
