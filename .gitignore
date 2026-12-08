@@ -228,3 +228,6 @@ __marimo__/
 *.md
 *.odt
 *.bak
+
+# Videos
+*.mp4
