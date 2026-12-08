@@ -1,6 +1,7 @@
 import sys
 import cv2
 import numpy as np
+import math
 
 formato_salvamento = [int(cv2.IMWRITE_JPEG_QUALITY), 98]
 epsilon = 1e-6
@@ -183,6 +184,17 @@ def testar_segmentacao(video, total_quadros, numero_quadros):
 
         cv2.imwrite(f"quadros\\quadro_{indice}__.jpg", resultado, formato_salvamento)
 
+def produto_escalar(theta1_rad, theta2_rad):
+    v1 = (math.cos(theta1_rad), math.sin(theta1_rad))
+    v2 = (math.cos(theta2_rad), math.sin(theta2_rad))
+    return v1[0]*v2[0]+v1[1]*v2[1]
+
+def ajustar_orientacao(theta_rad, ultimo_theta_rad):
+    theta_rad = math.pi - theta_rad
+    thetas = [theta_rad-(math.pi), theta_rad, theta_rad+(math.pi)]
+    thetas = list(filter(lambda t: t >= 0 and t <= 2*math.pi, thetas))
+    return max(thetas, key=lambda t: produto_escalar(t, ultimo_theta_rad))
+
 def produzir_video_segmentado(video, medidas, caminho):
 
     nome, _ = caminho.rsplit(".", 1)
@@ -199,20 +211,23 @@ def produzir_video_segmentado(video, medidas, caminho):
 
     print(f'Gerando arquivo {caminho}:')
     counter = 0
+    ultimo_theta_rad = 0
     while True:
         retorno, quadro = video.read()
-
         print(f'\r{'Quadro '+str(counter)+('.'*(counter%4)):<20}', end='')
         counter += 1
         if not retorno:
             break
-    
         quadro = cv2.cvtColor(quadro, cv2.COLOR_BGR2RGB)
-
+    
         resultado = remocao_ruido(segmentacao(quadro))
 
-        resultado = cv2.cvtColor(resultado, cv2.COLOR_RGB2BGR)
+        u_c, v_c, theta_rad = calcular_centroide_orientacao(resultado)
+        theta_rad = ajustar_orientacao(theta_rad, ultimo_theta_rad)
+        ultimo_theta_rad = theta_rad
+        print(f'Centroide: {u_c:.1f}, {v_c:.1f} | Orientação: {np.rad2deg(theta_rad):.1f}')
 
+        resultado = cv2.cvtColor(resultado, cv2.COLOR_RGB2BGR)
         saida.write(resultado)
 
     saida.release()
@@ -220,6 +235,36 @@ def produzir_video_segmentado(video, medidas, caminho):
     print(f'\nArquivo {caminho} salvo.\n')
 
     return True
+
+def calcular_centroide_orientacao(imagem_binaria):
+
+    momentos = cv2.moments(imagem_binaria, binaryImage=True)
+
+    m00 = float(momentos['m00'])
+    m10 = float(momentos['m10'])
+    m01 = float(momentos['m01'])
+
+    u_c = m10 / m00 if m00 != 0 else 0.0
+    v_c = m01 / m00 if m00 != 0 else 0.0
+
+    mu20 = float(momentos['mu20'])
+    mu02 = float(momentos['mu02'])
+    mu11 = float(momentos['mu11'])
+
+    matriz_j = np.array([
+        [mu20, mu11],
+        [mu11, mu02]
+    ], dtype=np.float64)
+
+    autovalores, autovetores = np.linalg.eigh(matriz_j)
+    ordem = np.argsort(autovalores)[::-1]
+    autovetores_ord = autovetores[:, ordem]
+    vetor_principal = autovetores_ord[:, 0]
+
+    theta_rad = float(np.arctan2(vetor_principal[1], vetor_principal[0]))
+    # theta_rad = (2*math.pi) - theta_rad
+
+    return u_c, v_c, theta_rad
 
 if __name__ == '__main__':
 
