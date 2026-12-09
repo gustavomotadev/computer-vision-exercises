@@ -120,30 +120,30 @@ def remocao_ruido(imagem_binaria):
     kernel_abertura = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, tamanho_kernel_abertura)
     imagem_aberta = cv2.morphologyEx(imagem_binaria, cv2.MORPH_OPEN, kernel_abertura)
 
+    # remover blobs menores antes do fechamento para evitar que se reconectem
+    num_rotulos, rotulos, dados, centroides = cv2.connectedComponentsWithStats(imagem_aberta, connectivity=4)
+    # rotulo 0 é o fundo
+    for rotulo in range(1, num_rotulos):
+        area = dados[rotulo, cv2.CC_STAT_AREA]
+        if area < area_minima:
+            imagem_aberta[rotulos == rotulo] = 0
+
     # fechamento (dilatação seguida de erosão) para fechar pequenos furos no objeto
     kernel_fechamento = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, tamanho_kernel_fechamento)
     imagem_fechada = cv2.morphologyEx(imagem_aberta, cv2.MORPH_CLOSE, kernel_fechamento)
 
-    # # remover blobs menores
-    # num_rotulos, rotulos, dados, centroides = cv2.connectedComponentsWithStats(mascara_fechada, connectivity=4)
-    # # rotulo 0 é o fundo
-    # for rotulo in range(1, num_rotulos):
-    #     area = dados[rotulo, cv2.CC_STAT_AREA]
-    #     if area < area_minima:
-    #         mascara_fechada[rotulos == rotulo] = 0
-
     # obter contornos
     contornos, _ = cv2.findContours(imagem_fechada, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
 
-    # descartar blobs menores e diferenciar retangulo de cruz
+    # diferenciar retangulo de cruz
     escolhido = 0
     score_escolhido = 0
     area_escolhido = 0
     for i in range(len(contornos)):
 
-        # descartar blobs menores
+        # calcular area para medidas e descartar eventuais blobs menores
         area = cv2.contourArea(contornos[i])
-        if area < 5000:
+        if area < area_minima:
             continue
 
         (_, _), (largura_bb, altura_bb), _ = cv2.minAreaRect(contornos[i])
@@ -425,10 +425,11 @@ def desenhar_trajetoria(imagem, posicoes):
             shift=0
         )
 
-def produzir_video_anotado(video, medidas, caminho, tempos):
+def produzir_video_anotado(video, medidas, caminho, tempos, inicio=0, fim=sys.maxsize):
 
     nome, _ = caminho.rsplit(".", 1)
     caminho = f"{nome}_anotado.mp4"
+    caminho_seg = f"{nome}_segmentado.mp4"
 
     caminho_csv = f"{nome}.csv"
     arquivo_csv = open(caminho_csv, "w", encoding="utf-8")
@@ -437,18 +438,20 @@ def produzir_video_anotado(video, medidas, caminho, tempos):
 
     saida = cv2.VideoWriter(caminho, cv2.VideoWriter_fourcc(*'mp4v'), 
         medidas['taxa_quadros'], (medidas['largura'], medidas['altura']))
-    if not saida.isOpened():
+    saida_seg = cv2.VideoWriter(caminho_seg, cv2.VideoWriter_fourcc(*'mp4v'), 
+        medidas['taxa_quadros'], (medidas['largura'], medidas['altura']))
+    if not saida.isOpened() or not saida_seg.isOpened():
         return False
 
-    retorno = video.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    retorno = video.set(cv2.CAP_PROP_POS_FRAMES, inicio)
     if not retorno:
         return False
 
-    print(f'Gerando arquivos {caminho} e {caminho_csv}:')
-    contador = 0
+    print(f'Gerando arquivos {caminho}, {caminho_seg} e {caminho_csv}:')
+    contador = inicio
     ultimo_theta_rad = 0
     posicoes = []
-    while True:
+    while contador <= fim:
         timer_total = time.perf_counter()
 
         retorno, quadro = video.read()
@@ -492,6 +495,7 @@ def produzir_video_anotado(video, medidas, caminho, tempos):
         quadro = cv2.cvtColor(quadro, cv2.COLOR_RGB2BGR)
         # salvar
         saida.write(quadro)
+        saida_seg.write(cv2.cvtColor(binario, cv2.COLOR_RGB2BGR))
 
         tempo_total = time.perf_counter() - timer_total
 
@@ -501,8 +505,9 @@ def produzir_video_anotado(video, medidas, caminho, tempos):
 
     arquivo_csv.close()
     saida.release()
+    saida_seg.release()
 
-    print(f'\nArquivos {caminho} e {caminho_csv} salvos.\n')
+    print(f'\nArquivos {caminho}, {caminho_seg} e {caminho_csv} salvos.\n')
 
     return True
 
@@ -532,9 +537,12 @@ def homografia_posicao_orientacao(centroide_u, centroide_v, orientacao):
 
 if __name__ == '__main__':
 
-    if len(sys.argv) < 2:
-        print("Uso: python pose.py <video>")
+    if len(sys.argv) != 2 and len(sys.argv) != 4:
+        print("Uso: python pose.py <video> [quadro_inicio] [quadro_fim]")
         exit(1)
+
+    inicio = int(sys.argv[2]) if len(sys.argv) == 4 else 0
+    fim = int(sys.argv[3]) if len(sys.argv) == 4 else sys.maxsize
 
     caminho_video = sys.argv[1]
 
@@ -548,6 +556,6 @@ if __name__ == '__main__':
 
     # produzir_video_segmentado(video_original, medidas, caminho_video)
 
-    produzir_video_anotado(video_original, medidas, caminho_video, tempos)
+    produzir_video_anotado(video_original, medidas, caminho_video, tempos, inicio, fim)
     
     video_original.release()

@@ -174,7 +174,7 @@ def main():
         dados['theta'],
         'Orientação no Plano da Imagem ao Longo do Tempo',
         'theta (rad)',
-        f'{prefixo}_orientacao_imagem__.jpg'
+        f'graficos\\{prefixo}_orientacao_imagem__.jpg'
     )
 
     plotar_serie_temporal(
@@ -183,7 +183,7 @@ def main():
         dados['phi'],
         'Orientação no Plano do Mundo ao Longo do Tempo',
         'phi (rad)',
-        f'{prefixo}_orientacao_mundo__.jpg'
+        f'graficos\\{prefixo}_orientacao_mundo__.jpg'
     )
 
     plotar_trajetoria(
@@ -194,7 +194,7 @@ def main():
         'Trajetória no Plano da Imagem',
         'Centroide u (px)',
         'Centroide v (px)',
-        f'{prefixo}_trajetoria_imagem__.jpg'
+        f'graficos\\{prefixo}_trajetoria_imagem__.jpg'
     )
 
     plotar_trajetoria(
@@ -205,7 +205,7 @@ def main():
         'Trajetória no Plano do Mundo',
         'Centroide Xw (mm)',
         'Centroide Yw (mm)',
-        f'{prefixo}_trajetoria_mundo__.jpg'
+        f'graficos\\{prefixo}_trajetoria_mundo__.jpg'
     )
 
     plotar_serie_temporal(
@@ -214,7 +214,7 @@ def main():
         dados['extensao'],
         'Extensão ao Longo do Tempo',
         'extensao',
-        f'{prefixo}_extensao__.jpg'
+        f'graficos\\{prefixo}_extensao__.jpg'
     )
 
     plotar_serie_temporal(
@@ -223,7 +223,7 @@ def main():
         dados['solidez'],
         'Solidez ao Longo do Tempo',
         'solidez',
-        f'{prefixo}_solidez__.jpg'
+        f'graficos\\{prefixo}_solidez__.jpg'
     )
 
     plotar_serie_temporal(
@@ -232,7 +232,7 @@ def main():
         dados['area'],
         'Área ao Longo do Tempo',
         'area (px)',
-        f'{prefixo}_area__.jpg'
+        f'graficos\\{prefixo}_area__.jpg'
     )
 
     plotar_tempos_frame(
@@ -241,7 +241,7 @@ def main():
         dados['t_exec'],
         dados['t_total'],
         'Tempo por Quadro ao Longo do Tempo',
-        f'{prefixo}_tempo_quadro__.jpg'
+        f'graficos\\{prefixo}_tempo_quadro__.jpg'
     )
 
 
