@@ -2,6 +2,8 @@ import sys
 import cv2
 import numpy as np
 import math
+import time
+import csv
 
 formato_salvamento = [int(cv2.IMWRITE_JPEG_QUALITY), 98]
 
@@ -161,7 +163,7 @@ def remocao_ruido(imagem_binaria):
     binaria_final = np.zeros_like(imagem_binaria, dtype=np.uint8)
     cv2.drawContours(binaria_final, contornos, contourIdx=escolhido, color=255, thickness=cv2.FILLED)
 
-    return binaria_final, contornos[escolhido]
+    return binaria_final, contornos[escolhido], extensao, solidez
 
 def obter_indices_teste(total_quadros, numero_quadros):
 
@@ -188,7 +190,7 @@ def testar_segmentacao(video, total_quadros, numero_quadros):
 
         quadro = obter_quadro(video, indice)
 
-        resultado, _ = remocao_ruido(segmentacao(quadro))
+        resultado, _, _, _ = remocao_ruido(segmentacao(quadro))
 
         cv2.imwrite(f"quadros\\quadro_{indice}__.jpg", resultado, formato_salvamento)
 
@@ -229,7 +231,7 @@ def produzir_video_segmentado(video, medidas, caminho):
             break
         quadro = cv2.cvtColor(quadro, cv2.COLOR_BGR2RGB)
     
-        resultado, _ = remocao_ruido(segmentacao(quadro))
+        resultado, _, _, _ = remocao_ruido(segmentacao(quadro))
 
         u_c, v_c, theta_rad = calcular_centroide_orientacao(resultado)
         theta_rad = ajustar_orientacao(theta_rad, ultimo_theta_rad)
@@ -405,10 +407,31 @@ def desenhar_eixos_mundo(imagem, centro_u, centro_v, orientacao):
 def zero_dois_pi(phi_rad):
     return phi_rad % (2 * math.pi)
 
-def produzir_video_anotado(video, medidas, caminho):
+def desenhar_trajetoria(imagem, posicoes):
+
+    if len(posicoes) < 2:
+        return
+
+    for i in range(len(posicoes)-1):
+        cv2.line(
+            imagem,
+            posicoes[i],
+            posicoes[i+1],
+            (255, 0, 0),
+            thickness=4,
+            lineType=cv2.LINE_AA,
+            shift=0
+        )
+
+def produzir_video_anotado(video, medidas, caminho, tempos):
 
     nome, _ = caminho.rsplit(".", 1)
     caminho = f"{nome}_anotado.mp4"
+
+    caminho_csv = f"{nome}.csv"
+    arquivo_csv = open(caminho_csv, "w", encoding="utf-8")
+    escritor_csv = csv.writer(arquivo_csv)
+    escritor_csv.writerow(['n_quadro', 't_quadro', 'cent_u', 'cent_v', 'theta', 'cent_x', 'cent_y', 'phi', 'extensao', 'solidez', 't_exec', 't_total'])
 
     saida = cv2.VideoWriter(caminho, cv2.VideoWriter_fourcc(*'mp4v'), 
         medidas['taxa_quadros'], (medidas['largura'], medidas['altura']))
@@ -419,31 +442,39 @@ def produzir_video_anotado(video, medidas, caminho):
     if not retorno:
         return False
 
-    print(f'Gerando arquivo {caminho}:')
-    counter = 0
+    print(f'Gerando arquivos {caminho} e {caminho_csv}:')
+    contador = 0
     ultimo_theta_rad = 0
+    posicoes = []
     while True:
+        timer_total = time.perf_counter()
+
         retorno, quadro = video.read()
-        print(f'\r{'Quadro '+str(counter)+('.'*(counter%4)):<20}', end='')
-        counter += 1
         if not retorno:
             break
+
+        print(f'\r{'Quadro '+str(contador)+('.'*(contador%4)):<20}', end='')
+
         # bgr para rgb (leitura é bgr por padrão)
         quadro = cv2.cvtColor(quadro, cv2.COLOR_BGR2RGB)
 
+        timer_execucao = time.perf_counter()
         # segmentacao
-        binario, contorno = remocao_ruido(segmentacao(quadro))
+        binario, contorno, extensao, solidez = remocao_ruido(segmentacao(quadro))
 
         # obter centroide e orientacao
         u_c, v_c, theta_rad = calcular_centroide_orientacao(binario)
         theta_rad = ajustar_orientacao(theta_rad, ultimo_theta_rad)
         ultimo_theta_rad = theta_rad
+        posicoes.append((round(u_c), round(v_c)))
 
         # homografia
         x_w, y_w, phi_rad = homografia_posicao_orientacao(u_c, v_c, theta_rad)
         phi_rad = zero_dois_pi(phi_rad)
+        tempo_execucao = time.perf_counter() - timer_execucao
 
         # anotar imagem
+        desenhar_trajetoria(quadro, posicoes)
         cv2.drawContours(quadro, [contorno], contourIdx=0, color=(255, 0, 0), thickness=cv2.FILLED)
         cv2.drawContours(quadro, [contorno], contourIdx=0, color=(0, 255, 0), thickness=5)
         cv2.circle(quadro, (round(u_c), round(v_c)), 30, (0, 255, 255), cv2.FILLED, cv2.LINE_AA, 0)
@@ -459,9 +490,16 @@ def produzir_video_anotado(video, medidas, caminho):
         # salvar
         saida.write(quadro)
 
+        tempo_total = time.perf_counter() - timer_total
+
+        # escrever csv
+        escritor_csv.writerow([contador, tempos[contador], u_c, v_c, theta_rad, x_w, y_w, phi_rad, extensao, solidez, tempo_execucao, tempo_total])
+        contador += 1
+
+    arquivo_csv.close()
     saida.release()
 
-    print(f'\nArquivo {caminho} salvo.\n')
+    print(f'\nArquivos {caminho} e {caminho_csv} salvos.\n')
 
     return True
 
@@ -507,6 +545,6 @@ if __name__ == '__main__':
 
     # produzir_video_segmentado(video_original, medidas, caminho_video)
 
-    produzir_video_anotado(video_original, medidas, caminho_video)
+    produzir_video_anotado(video_original, medidas, caminho_video, tempos)
     
     video_original.release()

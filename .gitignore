@@ -231,3 +231,6 @@ __marimo__/
 
 # Videos
 *.mp4
+
+# CSV
+*.csv
