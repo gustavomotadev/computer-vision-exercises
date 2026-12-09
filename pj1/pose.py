@@ -138,6 +138,7 @@ def remocao_ruido(imagem_binaria):
     # descartar blobs menores e diferenciar retangulo de cruz
     escolhido = 0
     score_escolhido = 0
+    area_escolhido = 0
     for i in range(len(contornos)):
 
         # descartar blobs menores
@@ -157,13 +158,14 @@ def remocao_ruido(imagem_binaria):
         if score > score_escolhido:
             score_escolhido = score
             escolhido = i
+            area_escolhido = area
 
     # print(f'Extensão: {extensao} | Solidez: {solidez}')
 
     binaria_final = np.zeros_like(imagem_binaria, dtype=np.uint8)
     cv2.drawContours(binaria_final, contornos, contourIdx=escolhido, color=255, thickness=cv2.FILLED)
 
-    return binaria_final, contornos[escolhido], extensao, solidez
+    return binaria_final, contornos[escolhido], extensao, solidez, area_escolhido
 
 def obter_indices_teste(total_quadros, numero_quadros):
 
@@ -190,7 +192,7 @@ def testar_segmentacao(video, total_quadros, numero_quadros):
 
         quadro = obter_quadro(video, indice)
 
-        resultado, _, _, _ = remocao_ruido(segmentacao(quadro))
+        resultado, _, _, _, _ = remocao_ruido(segmentacao(quadro))
 
         cv2.imwrite(f"quadros\\quadro_{indice}__.jpg", resultado, formato_salvamento)
 
@@ -231,7 +233,7 @@ def produzir_video_segmentado(video, medidas, caminho):
             break
         quadro = cv2.cvtColor(quadro, cv2.COLOR_BGR2RGB)
     
-        resultado, _, _, _ = remocao_ruido(segmentacao(quadro))
+        resultado, _, _, _, _ = remocao_ruido(segmentacao(quadro))
 
         u_c, v_c, theta_rad = calcular_centroide_orientacao(resultado)
         theta_rad = ajustar_orientacao(theta_rad, ultimo_theta_rad)
@@ -431,7 +433,7 @@ def produzir_video_anotado(video, medidas, caminho, tempos):
     caminho_csv = f"{nome}.csv"
     arquivo_csv = open(caminho_csv, "w", encoding="utf-8")
     escritor_csv = csv.writer(arquivo_csv)
-    escritor_csv.writerow(['n_quadro', 't_quadro', 'cent_u', 'cent_v', 'theta', 'cent_x', 'cent_y', 'phi', 'extensao', 'solidez', 't_exec', 't_total'])
+    escritor_csv.writerow(['n_quadro', 't_quadro', 'cent_u', 'cent_v', 'theta', 'cent_x', 'cent_y', 'phi', 'extensao', 'solidez', 'area', 't_exec', 't_total'])
 
     saida = cv2.VideoWriter(caminho, cv2.VideoWriter_fourcc(*'mp4v'), 
         medidas['taxa_quadros'], (medidas['largura'], medidas['altura']))
@@ -460,7 +462,7 @@ def produzir_video_anotado(video, medidas, caminho, tempos):
 
         timer_execucao = time.perf_counter()
         # segmentacao
-        binario, contorno, extensao, solidez = remocao_ruido(segmentacao(quadro))
+        binario, contorno, extensao, solidez, area = remocao_ruido(segmentacao(quadro))
 
         # obter centroide e orientacao
         u_c, v_c, theta_rad = calcular_centroide_orientacao(binario)
@@ -493,7 +495,7 @@ def produzir_video_anotado(video, medidas, caminho, tempos):
         tempo_total = time.perf_counter() - timer_total
 
         # escrever csv
-        escritor_csv.writerow([contador, tempos[contador], u_c, v_c, theta_rad, x_w, y_w, phi_rad, extensao, solidez, tempo_execucao, tempo_total])
+        escritor_csv.writerow([contador, tempos[contador], u_c, v_c, theta_rad, x_w, y_w, phi_rad, extensao, solidez, area, tempo_execucao, tempo_total])
         contador += 1
 
     arquivo_csv.close()
