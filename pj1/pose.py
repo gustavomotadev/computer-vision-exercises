@@ -4,7 +4,15 @@ import numpy as np
 import math
 
 formato_salvamento = [int(cv2.IMWRITE_JPEG_QUALITY), 98]
+
 epsilon = 1e-6
+
+matriz_homografia = np.array([
+    [0.0,     -0.9102, 1952.5904],
+    [-0.9236,  0.0,    1081.7977],
+    [0.0,      0.0,       1.0   ]
+], dtype=np.float32)
+matriz_homografia_inversa = np.linalg.inv(matriz_homografia)
 
 def uint8_para_float32(imagem):
 
@@ -190,9 +198,10 @@ def produto_escalar(theta1_rad, theta2_rad):
     return v1[0]*v2[0]+v1[1]*v2[1]
 
 def ajustar_orientacao(theta_rad, ultimo_theta_rad):
-    theta_rad = math.pi - theta_rad
-    thetas = [theta_rad-(math.pi), theta_rad, theta_rad+(math.pi)]
-    thetas = list(filter(lambda t: t >= 0 and t <= 2*math.pi, thetas))
+    # theta_rad = math.pi - theta_rad
+    thetas = [theta_rad, theta_rad+(math.pi)]
+    # thetas = list(filter(lambda t: t >= 0 and t <= 2*math.pi, thetas))
+    thetas = [zero_dois_pi(t) for t in thetas]
     return max(thetas, key=lambda t: produto_escalar(t, ultimo_theta_rad))
 
 def produzir_video_segmentado(video, medidas, caminho):
@@ -281,12 +290,12 @@ def legendar_imagem(imagem, legenda, x, y, cor):
 
     return imagem
 
-def desenhar_orientacao(imagem, centroid_u, centroid_v, orientacao):
+def desenhar_orientacao(imagem, centroide_u, centroide_v, orientacao):
 
-    u1 = centroid_u - math.cos(orientacao)*200
-    v1 = centroid_v + math.sin(orientacao)*200
-    u2 = centroid_u + math.cos(orientacao)*200
-    v2 = centroid_v - math.sin(orientacao)*200
+    u1 = centroide_u - math.cos(orientacao)*200
+    v1 = centroide_v - math.sin(orientacao)*200
+    u2 = centroide_u + math.cos(orientacao)*200
+    v2 = centroide_v + math.sin(orientacao)*200
 
     cv2.arrowedLine(
         imagem,
@@ -298,6 +307,103 @@ def desenhar_orientacao(imagem, centroid_u, centroid_v, orientacao):
         shift=0,
         tipLength=0.15
     )
+
+def desenhar_eixos_imagem(imagem, centro_u, centro_v, orientacao):
+
+    eixou_1 = centro_u + 200
+    eixou_2 = centro_v
+    
+    eixov_1 = centro_u
+    eixov_2 = centro_v + 200
+
+    ori_u = centro_u + math.cos(orientacao)*200
+    ori_v = centro_v + math.sin(orientacao)*200
+
+    cv2.arrowedLine(
+        imagem,
+        (round(centro_u), round(centro_v)),
+        (round(eixou_1), round(eixou_2)),
+        (255, 32, 0),
+        thickness=8,
+        line_type=cv2.LINE_AA,
+        shift=0,
+        tipLength=0.15
+    )
+
+    cv2.arrowedLine(
+        imagem,
+        (round(centro_u), round(centro_v)),
+        (round(eixov_1), round(eixov_2)),
+        (255, 32, 0),
+        thickness=8,
+        line_type=cv2.LINE_AA,
+        shift=0,
+        tipLength=0.15
+    )
+
+    legendar_imagem(imagem, 'u', centro_u+210, centro_v, (255, 32, 0))
+    legendar_imagem(imagem, 'v', centro_u+10, centro_v+245, (255, 32, 0))
+
+    cv2.arrowedLine(
+        imagem,
+        (round(centro_u), round(centro_v)),
+        (round(ori_u), round(ori_v)),
+        (255, 255, 0),
+        thickness=8,
+        line_type=cv2.LINE_AA,
+        shift=0,
+        tipLength=0.15
+    )
+
+def desenhar_eixos_mundo(imagem, centro_u, centro_v, orientacao):
+
+    eixox_u = centro_u
+    eixox_v = centro_v - 200
+    
+    eixoy_u = centro_u - 200
+    eixoy_v = centro_v
+
+    ori_u = centro_u + math.cos(orientacao)*200
+    ori_v = centro_v + math.sin(orientacao)*200 
+
+    cv2.arrowedLine(
+        imagem,
+        (round(centro_u), round(centro_v)),
+        (round(eixox_u), round(eixox_v)),
+        (0, 224, 0),
+        thickness=8,
+        line_type=cv2.LINE_AA,
+        shift=0,
+        tipLength=0.15
+    )
+
+    cv2.arrowedLine(
+        imagem,
+        (round(centro_u), round(centro_v)),
+        (round(eixoy_u), round(eixoy_v)),
+        (0, 224, 0),
+        thickness=8,
+        line_type=cv2.LINE_AA,
+        shift=0,
+        tipLength=0.15
+    )
+
+    legendar_imagem(imagem, 'x', centro_u, centro_v-210, (0, 224, 0))
+    legendar_imagem(imagem, 'y', centro_u-240, centro_v-10, (0, 224, 0))
+
+    cv2.arrowedLine(
+        imagem,
+        (round(centro_u), round(centro_v)),
+        (round(ori_u), round(ori_v)),
+        (255, 255, 0),
+        thickness=8,
+        line_type=cv2.LINE_AA,
+        shift=0,
+        tipLength=0.15
+    )
+
+def zero_dois_pi(phi_rad):
+    return phi_rad % (2 * math.pi)
 
 def produzir_video_anotado(video, medidas, caminho):
 
@@ -333,13 +439,21 @@ def produzir_video_anotado(video, medidas, caminho):
         theta_rad = ajustar_orientacao(theta_rad, ultimo_theta_rad)
         ultimo_theta_rad = theta_rad
 
+        # homografia
+        x_w, y_w, phi_rad = homografia_posicao_orientacao(u_c, v_c, theta_rad)
+        phi_rad = zero_dois_pi(phi_rad)
+
         # anotar imagem
         cv2.drawContours(quadro, [contorno], contourIdx=0, color=(255, 0, 0), thickness=cv2.FILLED)
         cv2.drawContours(quadro, [contorno], contourIdx=0, color=(0, 255, 0), thickness=5)
         cv2.circle(quadro, (round(u_c), round(v_c)), 30, (0, 255, 255), cv2.FILLED, cv2.LINE_AA, 0)
         desenhar_orientacao(quadro, u_c, v_c, theta_rad)
-        legenda_cent_ori = f'Centroide: {u_c:.1f} px, {v_c:.1f} px | Orientação: {np.rad2deg(theta_rad):.1f}°'
-        legendar_imagem(quadro, legenda_cent_ori, 32, 80, (255, 0, 0))
+        legenda_cent_ori = f'[Plano da Imagem] Centroide: {u_c:.1f} px, {v_c:.1f} px | Orientação: {theta_rad:.3f} rad ({np.rad2deg(theta_rad):.1f}°)'
+        legendar_imagem(quadro, legenda_cent_ori, 32, 80, (255, 32, 0))
+        legenda_cent_ori_h = f'[Plano do Mundo] Centroide: {x_w:.1f} mm, {y_w:.1f} mm | Orientação: {phi_rad:.3f} rad ({np.rad2deg(phi_rad):.1f}°)'
+        legendar_imagem(quadro, legenda_cent_ori_h, 32, 180, (0, 224, 0))
+        desenhar_eixos_imagem(quadro, 210, medidas['altura']-260, theta_rad)
+        desenhar_eixos_mundo(quadro, medidas['largura']-210, medidas['altura']-210, theta_rad)
         # rgb para bgr (escrita é bgr por padrão)
         quadro = cv2.cvtColor(quadro, cv2.COLOR_RGB2BGR)
         # salvar
@@ -350,6 +464,30 @@ def produzir_video_anotado(video, medidas, caminho):
     print(f'\nArquivo {caminho} salvo.\n')
 
     return True
+
+def homografia_ponto(ponto_u, ponto_v):
+
+    ponto_homogeneo_img = np.array([ponto_u, ponto_v, 1.0], dtype=np.float32)
+
+    ponto_homogeneo_mundo = np.matmul(matriz_homografia_inversa, ponto_homogeneo_img)
+
+    x_w = float(ponto_homogeneo_mundo[0] / ponto_homogeneo_mundo[2])
+    y_w = float(ponto_homogeneo_mundo[1] / ponto_homogeneo_mundo[2])
+
+    return x_w, y_w
+
+def homografia_posicao_orientacao(centroide_u, centroide_v, orientacao):
+
+    x_w, y_w = homografia_ponto(centroide_u, centroide_v)
+
+    u2 = centroide_u + math.cos(orientacao)*200
+    v2 = centroide_v + math.sin(orientacao)*200
+
+    p2_x, p2_y = homografia_ponto(u2, v2)
+
+    phi = math.atan2(p2_y-y_w, p2_x-x_w)
+
+    return x_w, y_w, phi
 
 if __name__ == '__main__':
 
