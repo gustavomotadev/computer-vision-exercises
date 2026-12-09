@@ -485,6 +485,7 @@ def produzir_video_anotado(video, medidas, caminho, tempos):
         legendar_imagem(quadro, legenda_cent_ori, 32, 80, (255, 32, 0))
         legenda_cent_ori_h = f'[Plano do Mundo] Centroide: {x_w:.1f} mm, {y_w:.1f} mm | Orientação: {phi_rad:.3f} rad ({np.rad2deg(phi_rad):.1f}°)'
         legendar_imagem(quadro, legenda_cent_ori_h, 32, 180, (0, 224, 0))
+        legendar_imagem(quadro, f'Quadro {contador}', 32, 280, (224, 0, 200))
         desenhar_eixos_imagem(quadro, 210, medidas['altura']-260, theta_rad)
         desenhar_eixos_mundo(quadro, medidas['largura']-210, medidas['altura']-210, theta_rad)
         # rgb para bgr (escrita é bgr por padrão)
